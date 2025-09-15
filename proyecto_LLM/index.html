@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>API Fitness – Front</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Estilos simples -->
+  <style>
+    :root { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+    body { margin: 0; background: #0f172a; color: #e2e8f0; }
+    .wrap { max-width: 900px; margin: 40px auto; padding: 24px; background: #111827; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+    h1 { margin-top: 0; font-size: 24px; }
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    label { font-size: 14px; color: #cbd5e1; }
+    input { padding: 12px 14px; border-radius: 10px; border: 1px solid #334155; background: #0b1220; color: #e2e8f0; outline: none; }
+    input:focus { border-color: #60a5fa; box-shadow: 0 0 0 3px rgba(96,165,250,.2); }
+    .actions { margin-top: 16px; display: flex; gap: 12px; flex-wrap: wrap; }
+    button { padding: 10px 16px; border: 0; border-radius: 10px; cursor: pointer; background: #2563eb; color: white; font-weight: 600; }
+    button.secondary { background: #334155; color: #e2e8f0; }
+    button:disabled { opacity: .6; cursor: not-allowed; }
+    .status { margin-top: 12px; min-height: 24px; font-size: 14px; color: #93c5fd; }
+    .card { margin-top: 24px; background: #0b1220; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 18px; }
+    /* Markdown render */
+    .md table { width: 100%; border-collapse: collapse; }
+    .md th, .md td { border: 1px solid #334155; padding: 8px; }
+    .md th { background: #0f172a; }
+    .md code, .md pre { background: #0f172a; padding: 2px 6px; border-radius: 6px; }
+    .muted { color: #94a3b8; font-size: 14px; }
+  </style>
+  <!-- Marked.js para renderizar Markdown -->
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Generar tabla semanal de ejercicios</h1>
+    <p class="muted">Introduce tus datos y pulsa “Generar plan”.</p>
+
+    <form id="form">
+      <div class="grid">
+        <div class="field">
+          <label for="nombre">Nombre</label>
+          <input id="nombre" name="nombre" type="text" placeholder="Jorge" required />
+        </div>
+        <div class="field">
+          <label for="peso">Peso</label>
+          <input id="peso" name="peso" type="text" placeholder="73kg" required />
+        </div>
+        <div class="field">
+          <label for="altura">Altura</label>
+          <input id="altura" name="altura" type="text" placeholder="179cm" required />
+        </div>
+        <div class="field">
+          <label for="edad">Edad</label>
+          <input id="edad" name="edad" type="text" placeholder="29" required />
+        </div>
+      </div>
+
+      <div class="actions">
+        <button type="submit" id="sendBtn">Generar plan</button>
+        <button type="button" class="secondary" id="clearBtn">Limpiar</button>
+      </div>
+      <div class="status" id="status"></div>
+    </form>
+
+    <div class="card">
+      <h2>TU TABLA SEMANAL</h2>
+      <div id="output" class="md muted">Aún no hay resultados.</div>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById('form');
+    const sendBtn = document.getElementById('sendBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const statusEl = document.getElementById('status');
+    const output = document.getElementById('output');
+
+    // Cambia esta URL si tu backend vive en otro host/puerto
+    const API_URL = 'http://127.0.0.1:5000/tabla';
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const nombre = document.getElementById('nombre').value.trim();
+      const peso = document.getElementById('peso').value.trim();
+      const altura = document.getElementById('altura').value.trim();
+      const edad = document.getElementById('edad').value.trim();
+
+      if (!nombre || !peso || !altura || !edad) {
+        statusEl.textContent = 'Por favor, rellena todos los campos.';
+        return;
+      }
+
+      sendBtn.disabled = true;
+      statusEl.textContent = 'Generando plan...';
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ nombre, peso, altura, edad }),
+        });
+
+        if (!res.ok) {
+          const errTxt = await res.text();
+          throw new Error(`Error ${res.status}: ${errTxt}`);
+        }
+
+        const data = await res.json();
+
+        // Renderiza Markdown (campo "plan") de forma segura
+        const md = (data && data.plan) ? data.plan : 'Sin contenido';
+        output.innerHTML = marked.parse(md);
+        output.classList.remove('muted');
+
+        statusEl.textContent = data.ok ? 'Plan generado correctamente ✅' : 'Se generó el plan pero hubo un aviso.';
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = 'Error al generar el plan. Revisa la consola.';
+        output.textContent = '—';
+        output.classList.add('muted');
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+
+    clearBtn.addEventListener('click', () => {
+      form.reset();
+      output.textContent = 'Aún no hay resultados.';
+      output.classList.add('muted');
+      statusEl.textContent = '';
+    });
+  </script>
+</body>
+</html>
+
+
